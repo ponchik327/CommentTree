@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CommentTree</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="container">
+  <h1>CommentTree</h1>
+
+  <!-- Поиск по тексту -->
+  <div class="card">
+    <div class="card-title">Поиск по тексту</div>
+    <div class="row">
+      <input type="text" id="search-q" placeholder="Поисковый запрос…"
+             onkeydown="if(event.key==='Enter') doSearch()">
+      <button class="btn-primary" onclick="doSearch()">Найти</button>
+      <button class="btn-reset"   onclick="loadPage(1)">Сброс</button>
+    </div>
+  </div>
+
+  <!-- Поиск по ID -->
+  <div class="card">
+    <div class="card-title">Поиск по ID</div>
+    <div class="row">
+      <input type="number" id="search-id" placeholder="ID комментария" min="1"
+             onkeydown="if(event.key==='Enter') doFindById()">
+      <button class="btn-primary" onclick="doFindById()">Найти</button>
+    </div>
+  </div>
+
+  <!-- Добавить корневой комментарий -->
+  <div class="card">
+    <div class="card-title">Новый комментарий</div>
+    <textarea id="new-body" placeholder="Текст комментария…"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="btn-primary" onclick="addRoot()">Добавить</button>
+      <span id="add-err" class="err-inline"></span>
+    </div>
+  </div>
+
+  <!-- Лента комментариев -->
+  <div class="card" style="padding-bottom:4px">
+    <div id="comments-section"><div class="empty">Загрузка…</div></div>
+    <div id="pagination">
+      <button id="pg-prev" class="btn-reset btn-sm" onclick="loadPage(curPage-1)">← Назад</button>
+      <span   id="pg-info" class="pg-info"></span>
+      <button id="pg-next" class="btn-reset btn-sm" onclick="loadPage(curPage+1)">Вперёд →</button>
+    </div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
