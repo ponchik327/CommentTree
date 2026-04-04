@@ -8,8 +8,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	pgxdriver "github.com/wb-go/wbf/dbpg/pgx-driver"
-
 	"github.com/ponchik327/CommentTree/internal/domain"
 	"github.com/ponchik327/CommentTree/internal/repository"
 )
@@ -19,7 +17,7 @@ const pathWidth = 5
 func newRepo(t *testing.T) *repository.Repository {
 	t.Helper()
 	truncate(t)
-	return repository.New(&pgxdriver.Postgres{Pool: testPool}, pathWidth)
+	return repository.New(testDB, pathWidth)
 }
 
 // --- Create ---
@@ -45,7 +43,7 @@ func TestRepository_CreateRoot_PathFormat(t *testing.T) {
 	require.NoError(t, err)
 
 	var path string
-	err = testPool.QueryRow(ctx, `SELECT path FROM comments WHERE id = $1`, c.ID).Scan(&path)
+	err = testDB.QueryRow(ctx, `SELECT path FROM comments WHERE id = $1`, c.ID).Scan(&path)
 	require.NoError(t, err)
 
 	assert.Len(t, path, pathWidth, "root path length must equal pathWidth")
@@ -66,9 +64,9 @@ func TestRepository_CreateChild(t *testing.T) {
 	assert.Greater(t, child.ID, 0)
 
 	var rootPath, childPath string
-	err = testPool.QueryRow(ctx, `SELECT path FROM comments WHERE id = $1`, root.ID).Scan(&rootPath)
+	err = testDB.QueryRow(ctx, `SELECT path FROM comments WHERE id = $1`, root.ID).Scan(&rootPath)
 	require.NoError(t, err)
-	err = testPool.QueryRow(ctx, `SELECT path FROM comments WHERE id = $1`, child.ID).Scan(&childPath)
+	err = testDB.QueryRow(ctx, `SELECT path FROM comments WHERE id = $1`, child.ID).Scan(&childPath)
 	require.NoError(t, err)
 
 	assert.True(t, strings.HasPrefix(childPath, rootPath), "child path must start with root path")
@@ -99,9 +97,9 @@ func TestRepository_CreateDeepTree(t *testing.T) {
 	assert.Equal(t, 2, grandchild.Depth)
 
 	var rootPath, childPath, grandPath string
-	_ = testPool.QueryRow(ctx, `SELECT path FROM comments WHERE id = $1`, root.ID).Scan(&rootPath)
-	_ = testPool.QueryRow(ctx, `SELECT path FROM comments WHERE id = $1`, child.ID).Scan(&childPath)
-	err = testPool.QueryRow(ctx, `SELECT path FROM comments WHERE id = $1`, grandchild.ID).Scan(&grandPath)
+	_ = testDB.QueryRow(ctx, `SELECT path FROM comments WHERE id = $1`, root.ID).Scan(&rootPath)
+	_ = testDB.QueryRow(ctx, `SELECT path FROM comments WHERE id = $1`, child.ID).Scan(&childPath)
+	err = testDB.QueryRow(ctx, `SELECT path FROM comments WHERE id = $1`, grandchild.ID).Scan(&grandPath)
 	require.NoError(t, err)
 
 	assert.True(t, strings.HasPrefix(grandPath, rootPath))
@@ -222,7 +220,7 @@ func TestRepository_Delete_Cascade(t *testing.T) {
 	require.NoError(t, err)
 
 	var count int
-	testPool.QueryRow(ctx, `SELECT count(*) FROM comments`).Scan(&count)
+	testDB.QueryRow(ctx, `SELECT count(*) FROM comments`).Scan(&count)
 	assert.Equal(t, 0, count)
 }
 
@@ -237,7 +235,7 @@ func TestRepository_Delete_ChildOnly(t *testing.T) {
 	require.NoError(t, err)
 
 	var count int
-	testPool.QueryRow(ctx, `SELECT count(*) FROM comments`).Scan(&count)
+	testDB.QueryRow(ctx, `SELECT count(*) FROM comments`).Scan(&count)
 	assert.Equal(t, 1, count, "only root must remain")
 }
 

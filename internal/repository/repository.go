@@ -13,7 +13,7 @@ import (
 
 // Repository выполняет SQL-запросы к PostgreSQL.
 type Repository struct {
-	db        *pgxdriver.Postgres
+	db        pgxdriver.QueryExecuter
 	pathWidth int
 }
 
@@ -22,7 +22,7 @@ type Repository struct {
 // пример для pathWidth=5
 // "комментарий id=5" path:"00005/"
 // -"ответ id=10"     path:"00005/00010/".
-func New(db *pgxdriver.Postgres, pathWidth int) *Repository {
+func New(db pgxdriver.QueryExecuter, pathWidth int) *Repository {
 	return &Repository{db: db, pathWidth: pathWidth}
 }
 
@@ -46,7 +46,7 @@ func (r *Repository) createRoot(ctx context.Context, body string) (domain.Commen
 
 	var c domain.Comment
 
-	err := r.db.Pool.QueryRow(ctx, q, body, r.pathWidth).Scan(
+	err := r.db.QueryRow(ctx, q, body, r.pathWidth).Scan(
 		&c.ID, &c.Body, &c.Depth, &c.CreatedAt,
 	)
 	if err != nil {
@@ -60,7 +60,7 @@ func (r *Repository) createChild(ctx context.Context, body string, parentID int)
 	var parentPath string
 	var parentDepth int
 
-	err := r.db.Pool.QueryRow(ctx,
+	err := r.db.QueryRow(ctx,
 		`SELECT path, depth FROM comments WHERE id = $1`, parentID,
 	).Scan(&parentPath, &parentDepth)
 	if err != nil {
@@ -81,7 +81,7 @@ func (r *Repository) createChild(ctx context.Context, body string, parentID int)
 
 	var c domain.Comment
 
-	err = r.db.Pool.QueryRow(ctx, q, body, parentDepth+1, parentPath, r.pathWidth).Scan(
+	err = r.db.QueryRow(ctx, q, body, parentDepth+1, parentPath, r.pathWidth).Scan(
 		&c.ID, &c.Body, &c.Depth, &c.CreatedAt,
 	)
 	if err != nil {
@@ -108,7 +108,7 @@ func (r *Repository) GetAll(ctx context.Context, page, limit int) ([]domain.Comm
 		JOIN roots r ON c.path = r.path OR c.path LIKE r.path || '/%'
 		ORDER BY c.path`
 
-	rows, err := r.db.Pool.Query(ctx, q, limit, offset)
+	rows, err := r.db.Query(ctx, q, limit, offset)
 	if err != nil {
 		return nil, 0, fmt.Errorf("repository.GetAll query: %w", err)
 	}
@@ -132,7 +132,7 @@ func (r *Repository) GetAll(ctx context.Context, page, limit int) ([]domain.Comm
 
 	var total int
 
-	if err = r.db.Pool.QueryRow(ctx, `SELECT count(*) FROM comments WHERE depth = 0`).Scan(&total); err != nil {
+	if err = r.db.QueryRow(ctx, `SELECT count(*) FROM comments WHERE depth = 0`).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("repository.GetAll count: %w", err)
 	}
 
@@ -143,7 +143,7 @@ func (r *Repository) GetAll(ctx context.Context, page, limit int) ([]domain.Comm
 func (r *Repository) GetByID(ctx context.Context, id int) ([]domain.Comment, error) {
 	var path string
 
-	err := r.db.Pool.QueryRow(ctx, `SELECT path FROM comments WHERE id = $1`, id).Scan(&path)
+	err := r.db.QueryRow(ctx, `SELECT path FROM comments WHERE id = $1`, id).Scan(&path)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, domain.ErrNotFound
@@ -152,7 +152,7 @@ func (r *Repository) GetByID(ctx context.Context, id int) ([]domain.Comment, err
 		return nil, fmt.Errorf("repository.GetByID get path: %w", err)
 	}
 
-	rows, err := r.db.Pool.Query(ctx,
+	rows, err := r.db.Query(ctx,
 		`SELECT id, body, depth, created_at FROM comments WHERE path = $1 OR path LIKE $1 || '/%' ORDER BY path`,
 		path,
 	)
@@ -184,7 +184,7 @@ func (r *Repository) GetByID(ctx context.Context, id int) ([]domain.Comment, err
 func (r *Repository) Delete(ctx context.Context, id int) error {
 	var path string
 
-	err := r.db.Pool.QueryRow(ctx, `SELECT path FROM comments WHERE id = $1`, id).Scan(&path)
+	err := r.db.QueryRow(ctx, `SELECT path FROM comments WHERE id = $1`, id).Scan(&path)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.ErrNotFound
@@ -193,7 +193,7 @@ func (r *Repository) Delete(ctx context.Context, id int) error {
 		return fmt.Errorf("repository.Delete get path: %w", err)
 	}
 
-	if _, err = r.db.Pool.Exec(ctx, `DELETE FROM comments WHERE path = $1 OR path LIKE $1 || '/%'`, path); err != nil {
+	if _, err = r.db.Exec(ctx, `DELETE FROM comments WHERE path = $1 OR path LIKE $1 || '/%'`, path); err != nil {
 		return fmt.Errorf("repository.Delete: %w", err)
 	}
 
@@ -213,7 +213,7 @@ func (r *Repository) Search(ctx context.Context, query string) ([]domain.Comment
 		JOIN found f ON c.path = f.path OR c.path LIKE f.path || '/%'
 		ORDER BY c.path`
 
-	rows, err := r.db.Pool.Query(ctx, q, query)
+	rows, err := r.db.Query(ctx, q, query)
 	if err != nil {
 		return nil, fmt.Errorf("repository.Search query: %w", err)
 	}
