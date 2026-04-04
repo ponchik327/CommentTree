@@ -10,6 +10,6 @@ WORKDIR /app
 COPY --from=builder /app/service .
 COPY migrations/ ./migrations/
 COPY web/ ./web/
-COPY config.docker.yaml ./config.yaml
+COPY config.yaml ./config.yaml
 EXPOSE 8080
 CMD ["./service"]
