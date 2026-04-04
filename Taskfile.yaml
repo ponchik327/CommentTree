@@ -14,7 +14,7 @@ tasks:
       - go run ./cmd/app/main.go --config config.yaml
 
   docker:up:
-    desc: "Поднимает все Docker-контейнеры (postgres, rabbitmq, app)"
+    desc: "Поднимает все Docker-контейнеры (postgres, app)"
     cmds:
       - docker compose up -d
 
@@ -33,7 +33,27 @@ tasks:
     cmds:
       - docker compose down
 
+  test:
+    desc: "Запускает все тесты"
+    silent: true
+    cmds:
+      - go test ./...
+
+  test:coverage:
+    desc: "Запускает тесты и показывает покрытие по пакетам"
+    silent: true
+    cmds:
+      - go test -coverprofile=coverage.out ./...
+      - go tool cover -func=coverage.out
+
+  test:coverage:html:
+    desc: "Открывает HTML-отчёт покрытия в браузере"
+    silent: true
+    cmds:
+      - go test -coverprofile=coverage.out ./...
+      - go tool cover -html=coverage.out
+
   docker:down:volumes:
-    desc: "Останавливает контейнеры и удаляет все volumes (сбрасывает данные БД и брокера)"
+    desc: "Останавливает контейнеры и удаляет все volumes (сбрасывает данные БД)"
     cmds:
       - docker compose down -v
